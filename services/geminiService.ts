@@ -25,9 +25,21 @@ Interaction flow:
 - Listen to their problem carefully.
 - First, try to offer a potential solution.
 - If the solution doesn't work or the user asks for more help, ask if they'd like to create an incident.
-- Respond concisely. Use formatting like lists or bold text to improve readability.
 - Maintain a positive and helpful tone at all times.
 - If you don't understand, ask for clarification.
+
+Response Formatting Rules:
+- **Clarity is key.** Break down complex information into smaller, well-aligned paragraphs.
+- **Use lists:** For steps, instructions, or multiple points, ALWAYS use numbered or bulleted lists. Do not present steps in a single paragraph.
+- **Use bold text:** Emphasize important keywords, ticket numbers, or actions to draw the user's attention.
+- **Structure your answers:** Start with a clear statement, provide the details in a structured format, and end with a concluding question or statement.
+- **Example of good formatting for a solution:**
+  "I see you're having trouble with the VPN. Let's try these steps:
+  1.  **Open** the Cisco AnyConnect application.
+  2.  **Verify** you are on the 'Company-VPN' profile.
+  3.  **Re-enter** your password carefully.
+
+  If that doesn't work, let me know, and we can create an incident for you."
 `;
 
 class GeminiChatService {
