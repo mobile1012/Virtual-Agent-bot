@@ -1,5 +1,6 @@
 
-import { GoogleGenAI, Chat } from "@google/genai";
+import { GoogleGenAI, Chat, Type } from "@google/genai";
+import { Incident } from '../types';
 
 const API_KEY = process.env.API_KEY;
 
@@ -54,3 +55,53 @@ class GeminiChatService {
 }
 
 export const geminiChatService = new GeminiChatService();
+
+export const findSimilarIncident = async (
+    userQuery: string,
+    incidents: Incident[]
+): Promise<string | null> => {
+    try {
+        if (incidents.length === 0) {
+            return null;
+        }
+
+        const model = 'gemini-2.5-flash';
+
+        const incidentList = incidents
+            .map(inc => `ID: ${inc.id}, Description: ${inc.description}`)
+            .join('\n');
+        
+        const prompt = `User Query: "${userQuery}"\n\nPast Incidents:\n${incidentList}`;
+
+        const response = await ai.models.generateContent({
+            model: model,
+            contents: prompt,
+            config: {
+                systemInstruction: `You are an expert IT support system. Your task is to analyze a user's problem and find the most relevant past incident from a provided list. Respond with a JSON object containing the ID of the most similar incident. If no incident is a strong match, the ID should be the string 'null'. The JSON object must follow this schema: { "similar_incident_id": "string" }`,
+                responseMimeType: "application/json",
+                responseSchema: {
+                    type: Type.OBJECT,
+                    properties: {
+                        similar_incident_id: {
+                            type: Type.STRING,
+                            description: "The ID of the most relevant past incident, or the string 'null' if none are a good match."
+                        }
+                    }
+                }
+            }
+        });
+
+        const jsonString = response.text;
+        const result = JSON.parse(jsonString);
+
+        if (result.similar_incident_id && result.similar_incident_id !== 'null') {
+            return result.similar_incident_id;
+        }
+
+        return null;
+
+    } catch (error) {
+        console.error("Error finding similar incident:", error);
+        return null; // Fail gracefully
+    }
+};

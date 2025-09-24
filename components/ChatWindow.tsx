@@ -1,6 +1,7 @@
+
 import React, { useState, useEffect, useRef } from 'react';
 import { Message, MessageSender, Incident } from '../types';
-import { geminiChatService } from '../services/geminiService';
+import { geminiChatService, findSimilarIncident } from '../services/geminiService';
 import MessageBubble from './MessageBubble';
 import ChatInput from './ChatInput';
 import QuickActionButton from './QuickActionButton';
@@ -77,6 +78,13 @@ const ChatWindow: React.FC<ChatWindowProps> = ({ closeChat }) => {
 
         const lowerCaseInput = userInput.toLowerCase();
 
+        // Handle specific quick-action responses first
+        if (lowerCaseInput === "yes, that solved it.") {
+            addMessage("Great! I'm glad I could help. Please let me know if you need anything else.", MessageSender.Bot);
+            setIsLoading(false);
+            return;
+        }
+
         // Simple keyword-based intent detection for special UI
         if (lowerCaseInput.includes('my incidents') || lowerCaseInput.includes('view incidents')) {
              addMessage(<IncidentList incidents={dummyIncidents} onViewResolution={handleViewResolution} />, MessageSender.Bot);
@@ -92,8 +100,45 @@ const ChatWindow: React.FC<ChatWindowProps> = ({ closeChat }) => {
                  addMessage("A live agent will be with you shortly. Please describe your issue in detail for them.", MessageSender.System);
             }, 2000);
         } else {
-            const botResponse = await geminiChatService.sendMessage(userInput);
-            addMessage(botResponse, MessageSender.Bot);
+            // If no special UI is triggered, try to find a similar incident or use general chat.
+            const similarIncidentId = await findSimilarIncident(userInput, dummyIncidents);
+            const similarIncident = dummyIncidents.find(inc => inc.id === similarIncidentId);
+
+            if (similarIncident) {
+                // Found a similar past incident. Suggest the resolution.
+                const handleRejection = async () => {
+                    // This is called when user clicks "No, I still need help."
+                    addMessage("No, I still need help.", MessageSender.User);
+                    setIsLoading(true);
+                    addMessage("I see. In that case, let me try to find another solution for you.", MessageSender.Bot);
+                    // Fallback to the general model with the original user query
+                    const botResponse = await geminiChatService.sendMessage(userInput);
+                    addMessage(botResponse, MessageSender.Bot);
+                    setIsLoading(false);
+                };
+
+                const suggestionText = (
+                    <div>
+                        <p>This sounds similar to a past issue. Here is a resolution that may help:</p>
+                        <div className="mt-2 p-3 bg-slate-800 rounded-lg border border-slate-700">
+                            <p className="font-semibold text-sm text-slate-200">{similarIncident.id}: {similarIncident.description}</p>
+                            <p className="mt-2 text-sm text-slate-300 font-semibold">Suggested Resolution:</p>
+                            <div className="whitespace-pre-wrap text-sm mt-1 text-slate-300">{similarIncident.resolution}</div>
+                        </div>
+                        <p className="mt-3 font-semibold">Did this solve your issue?</p>
+                        <div className="mt-2 flex flex-col space-y-2">
+                            <QuickActionButton text="Yes, it's resolved!" onClick={() => handleQuickAction("Yes, that solved it.")} />
+                            <QuickActionButton text="No, I still need help." onClick={handleRejection} />
+                        </div>
+                    </div>
+                );
+                addMessage(suggestionText, MessageSender.Bot);
+
+            } else {
+                // If no similar incident is found, proceed with general chat.
+                const botResponse = await geminiChatService.sendMessage(userInput);
+                addMessage(botResponse, MessageSender.Bot);
+            }
         }
 
         setIsLoading(false);
